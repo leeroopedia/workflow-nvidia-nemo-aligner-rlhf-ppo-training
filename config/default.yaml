@@ -1,0 +1,86 @@
+# =============================================================================
+# RLHF PPO Training Configuration
+# =============================================================================
+# Default configuration for PPO-based RLHF training.
+# Override any parameter via CLI: python scripts/train_ppo_actor.py --config config/default.yaml
+# =============================================================================
+
+# --- Trainer / PPO loop ---
+trainer:
+  max_epochs: 1
+  max_steps: -1               # -1 = run full dataset
+  val_check_interval: 10
+  save_interval: 100
+  gradient_clip_val: 1.0
+  log_every_n_steps: 1
+
+  ppo:
+    initial_policy_kl_penalty: 0.01
+    use_absolute_kl: true
+    discount_factor: 1.0
+    gae_lambda: 0.95
+    normalize_advantages: true
+    critic_warmup_steps: 0
+    ppo_epochs: 1             # Number of PPO epochs per rollout batch
+
+# --- Model ---
+model:
+  # Pretrained model checkpoint (SFT model)
+  restore_path: null          # Path to .nemo or HuggingFace model
+
+  encoder_seq_length: 4096
+  global_batch_size: 64
+  micro_batch_size: 4
+
+  ppo:
+    num_rollout_samples: 512
+    rollout_micro_batch_size: 8
+    forward_micro_batch_size: 8
+    entropy_bonus: 0.0
+    ratio_eps: 0.2            # PPO clipping epsilon
+
+  # Generation parameters
+  generation:
+    sampling:
+      use_greedy: false
+      temperature: 1.0
+      top_k: 0
+      top_p: 1.0
+      repetition_penalty: 1.0
+    length:
+      max_length: 2048        # Max response length
+      min_length: 1
+
+  # Optimizer
+  optim:
+    name: adamw
+    lr: 9.65e-6
+    weight_decay: 0.01
+    betas: [0.9, 0.98]
+
+  # Data
+  data:
+    train_file: null          # Path to training prompts JSONL
+    val_file: null            # Path to validation prompts JSONL
+    seq_length: 4096
+    num_workers: 4
+
+# --- Critic / Reward Model Server Connection ---
+remote_critic_rm:
+  combine_rm_and_critic_server: true
+  pad_to_length: null         # null = no padding; set to encoder_seq_length for fixed-size
+
+  critic:
+    ip: localhost
+    port: 5556
+
+  reward_model:
+    ip: localhost
+    port: 5555
+
+# --- Logging ---
+logging:
+  log_dir: ./logs
+  exp_name: rlhf_ppo_training
+  use_wandb: false
+  wandb_project: rlhf-ppo
